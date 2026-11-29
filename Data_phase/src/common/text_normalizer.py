@@ -34,7 +34,8 @@ def normalize_text(
     text = text.strip()
     text = text.translate(ARABIC_INDIC_DIGITS)
 
-    # Ellipses may mark pauses or incomplete speech. Keep them until reviewed.
+    # Ellipses are removed only in the explicit no-ellipsis text view; source
+    # transcripts remain unchanged in the processed manifest.
     if remove_ellipses:
         text = re.sub(r"\.{2,}", " ", text)
         text = text.replace("…", " ")

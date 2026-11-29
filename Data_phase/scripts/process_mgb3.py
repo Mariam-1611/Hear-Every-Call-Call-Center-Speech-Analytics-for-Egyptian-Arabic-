@@ -66,6 +66,24 @@ def load_manual_decisions() -> dict[str, dict[str, str]]:
     return decisions
 
 
+def load_existing_ellipsis_reviews() -> dict[str, dict[str, str]]:
+    """Preserve human review notes when regenerating ellipsis reports."""
+    if not ELLIPSIS_REVIEW.is_file():
+        return {}
+
+    with ELLIPSIS_REVIEW.open("r", newline="", encoding="utf-8-sig") as file:
+        rows = list(csv.DictReader(file))
+
+    return {
+        row["record_id"]: {
+            "audio_review_category": row.get("audio_review_category", "") or "",
+            "review_notes": row.get("review_notes", "") or "",
+        }
+        for row in rows
+        if row.get("record_id")
+    }
+
+
 def ellipsis_pattern_group(text: str, ellipsis_pattern: re.Pattern) -> str:
     """Assign one reproducible review stratum based on visible marker form."""
     if "…" in text:
@@ -109,6 +127,7 @@ def main() -> None:
         raise FileNotFoundError(f"Interim manifest not found: {INTERIM_MANIFEST}")
 
     decisions = load_manual_decisions()
+    existing_ellipsis_reviews = load_existing_ellipsis_reviews()
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     DROPPED_REPORT.parent.mkdir(parents=True, exist_ok=True)
 
@@ -219,6 +238,7 @@ def main() -> None:
 
         ellipses = ellipsis_pattern.findall(reviewed_text)
         if ellipses:
+            prior_review = existing_ellipsis_reviews.get(record_id, {})
             ellipsis_inventory_rows.append(
                 {
                     "record_id": record_id,
@@ -228,8 +248,8 @@ def main() -> None:
                         reviewed_text, ellipsis_pattern
                     ),
                     "reviewed_transcript": reviewed_text,
-                    "audio_review_category": "",
-                    "review_notes": "",
+                    "audio_review_category": prior_review.get("audio_review_category", ""),
+                    "review_notes": prior_review.get("review_notes", ""),
                 }
             )
 
@@ -278,7 +298,42 @@ def main() -> None:
             writer.writeheader()
             writer.writerows(rows)
 
-    ellipsis_review_sample = select_ellipsis_review_sample(ellipsis_inventory_rows)
+    # Keep every previously reviewed record in the review file. Fill any
+    # remaining slots from the deterministic sample so reruns never erase
+    # human annotations or notes.
+    inventory_by_id = {row["record_id"]: row for row in ellipsis_inventory_rows}
+    reviewed_ids = {
+        record_id
+        for record_id, review in existing_ellipsis_reviews.items()
+        if review["audio_review_category"] or review["review_notes"]
+    }
+    # Use current inventory rows for reviewed IDs still present. Retain a prior
+    # reviewed row if a later manual record decision removed it from processing.
+    if ELLIPSIS_REVIEW.is_file():
+        with ELLIPSIS_REVIEW.open("r", newline="", encoding="utf-8-sig") as file:
+            previous_review_rows = {
+                row["record_id"]: row
+                for row in csv.DictReader(file)
+                if row.get("record_id")
+            }
+    else:
+        previous_review_rows = {}
+
+    ellipsis_review_by_id = {}
+    for record_id in reviewed_ids:
+        row = dict(inventory_by_id.get(record_id, previous_review_rows[record_id]))
+        prior_review = existing_ellipsis_reviews[record_id]
+        row["audio_review_category"] = prior_review["audio_review_category"]
+        row["review_notes"] = prior_review["review_notes"]
+        ellipsis_review_by_id[record_id] = row
+
+    for row in select_ellipsis_review_sample(ellipsis_inventory_rows):
+        ellipsis_review_by_id.setdefault(row["record_id"], row)
+        if len(ellipsis_review_by_id) >= max(ELLIPSIS_SAMPLE_SIZE, len(reviewed_ids)):
+            break
+    ellipsis_review_sample = sorted(
+        ellipsis_review_by_id.values(), key=lambda row: row["record_id"]
+    )
     write_ellipsis_report(ELLIPSIS_INVENTORY, ellipsis_inventory_rows)
     write_ellipsis_report(ELLIPSIS_REVIEW, ellipsis_review_sample)
 
