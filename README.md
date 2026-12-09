@@ -1,8 +1,18 @@
-# Data Phase: MGB-3 Setup
+# Hear Every Call — Speech Analytics for Egyptian Arabic
 
-This phase contains reusable data-preparation scripts, documentation, and the Conda environment file. The folder skeleton is tracked in Git using `.gitkeep` placeholders. Dataset files and generated CSV reports remain local and are ignored by Git.
+This repository contains the data preparation and ASR model evaluation phases for the Egyptian Arabic speech analytics project. Run commands below from the repository root unless a step says otherwise.
 
-## Project structure
+## Repository layout
+
+- `Data_phase/`: MGB-3 download, inspection, extraction, validation, transcript review, normalization, and split generation.
+- `Model_phase/`: ArTST v2 and Whisper notebooks, prediction outputs, and complaint-analysis reports.
+- `Data_phase/data/`: dataset storage. Raw Parquet files, extracted WAV audio, and processed audio remain local; the current train/validation/test manifest CSVs are tracked in Git and contain transcript text.
+
+## 1. Data phase — MGB-3
+
+This phase contains reusable data-preparation scripts, documentation, and the Conda environment file. The folder skeleton is tracked in Git using `.gitkeep` placeholders. Raw dataset files, extracted audio, processed audio, and generated reports remain local and are ignored by Git. The current train/validation/test manifest CSVs are tracked in Git and include transcripts.
+
+### Project structure
 
 ```text
 Data_phase/
@@ -23,7 +33,7 @@ Data_phase/
 
 The `.gitkeep` files preserve empty folders when teammates clone the repository. Running the data scripts does **not** create this entire skeleton; it creates or fills only the data/output folders it needs.
 
-## 1. Get the project
+### 1. Get the project
 
 For a first-time setup, you must have access to the private GitHub repository, then run these commands in PowerShell:
 
@@ -38,7 +48,7 @@ If you already cloned the repository, update your copy from its root:
 git pull origin main
 ```
 
-## 2. Create and activate the Conda environment
+### 2. Create and activate the Conda environment
 
 Run these commands from the project root, the folder containing `Data_phase`:
 
@@ -61,7 +71,7 @@ python -c "import datasets, huggingface_hub, pyarrow, numpy, pandas, scipy, matp
 
 In VS Code, select the `egyptian_asr_data` Python interpreter using **Python: Select Interpreter**.
 
-### Windows Device Guard fallback
+#### Windows Device Guard fallback
 
 If Conda blocks an executable while creating the complete environment, create the Python environment first and install the packages in two batches:
 
@@ -72,7 +82,7 @@ conda install --name egyptian_asr_data --override-channels --channel conda-forge
 conda activate egyptian_asr_data
 ```
 
-## 3. Download MGB-3 data locally
+### 3. Download MGB-3 data locally
 
 The dataset is not included in Git. Download it from Hugging Face into the ignored raw-data folder. Run this from the project root:
 
@@ -82,7 +92,7 @@ python -c "from huggingface_hub import snapshot_download; snapshot_download(repo
 
 The download is about 921 MB. You only need to download it once per computer. Do not add the raw data, extracted WAVs, manifest, or generated CSV reports to Git.
 
-## 4. Run the preparation scripts
+### 4. Run the preparation scripts
 
 Run all commands from the project root (the parent folder of `Data_phase`). Run them in this order:
 
@@ -97,7 +107,7 @@ python Data_phase\scripts\review_mgb3.py
 
 The scripts extract embedded WAV audio and pair it with the original sentence in a local manifest. Validation and profiling only inspect the extracted files; they do not alter the audio or transcript. The review script creates reports for manual review; it does not decide which records to remove or how to normalize transcripts.
 
-## Local data and generated files
+### Local data and generated files
 
 - Raw downloads: `Data_phase/data/raw/`
 - Extracted/interim audio and manifest: `Data_phase/data/interim/`
@@ -106,7 +116,7 @@ The scripts extract embedded WAV audio and pair it with the original sentence in
 
 The `.gitkeep` placeholders in data folders are tracked, but their dataset contents are ignored. Keep the original data and transcripts unchanged; document any later preprocessing decisions before creating a normalized dataset.
 
-## 5. Normalize transcripts and generate model-ready splits
+### 5. Normalize transcripts and generate model-ready splits
 
 After reviewing the reports, run the normalization and dataset splitting pipeline:
 
@@ -121,10 +131,53 @@ python Data_phase\scripts\process_mgb3.py
 python Data_phase\scripts\create_splits.py
 ```
 
-### Preprocessing decisions:
+#### Preprocessing decisions:
 - **Manual marker decisions**: `configs/mgb3_manual_decisions.csv` records the reviewed outcome for each of the 10 marker candidates. Five transcripts are corrected by replacing the annotation with the words heard; five records (including the uncertain one) are excluded from the clean ASR manifest. Original transcripts remain unchanged, and exclusions are logged to `reports/mgb3_dropped_records.csv`. The processing script validates that each current marker candidate has an explicit decision; it does not drop records by substring alone.
 - **Transcript variants**: The processed manifest preserves `raw_transcript` and `reviewed_transcript`. For the first ASR baseline, use `normalized_no_ellipses`, which removes `...` and `…` in the derived text while retaining `ة` and `ى`. `normalized_conservative` retains ellipses, while `normalized_aggressive` also maps `ة -> ه` and `ى -> ي`; keep these alternatives for comparison. Raw text and audio are unchanged.
 - **Ellipsis decision**: A deterministic, pattern-balanced 30-record sample was reviewed (seed 42): 29 records were categorized as `punctuation_pause` and one as `unintelligible_speech`. This small stratified sample is an audit, not an estimate of the rate across all 677 records. Remove ellipsis marks from the selected normalized text only; preserve source text, audio, and any partial-word fragments as supplied. Do not complete fragments with ASR guesses or drop a record only because it contains a fragment. `mgb3_000958` was noted as having speech absent from its supplied transcript; it remains unchanged and is a documented transcript limitation. The processing script preserves existing review categories and notes when reports are regenerated.
 - **Arabic-English code-switching**: All Latin characters (`a-z`) were preserved in lowercase to support Egyptian call center vocabulary.
 - **Arabic orthographic normalization**: All variants unify Alef forms and remove diacritics/Tatweel. The conservative and no-ellipsis variants retain `ة` and `ى`; the aggressive comparison variant maps `ة -> ه` and `ى -> ي`. Do not select the aggressive forms as final until their effect is measured.
 - **Source-group split**: `GroupShuffleSplit` keeps records sharing a filename-derived source ID (such as `comedy_78`) in one partition. The proportions are approximate because groups have different sizes. These IDs identify source recordings/programs; they are not verified speaker IDs, so the split must not be described as speaker-independent. Each split manifest includes a `source_group` column and is saved to `data/manifests/`.
+
+## 2. Model phase
+
+This phase evaluates the ArTST v2 and Whisper ASR notebooks on the local MGB-3 test split and demonstrates a downstream complaint-analysis workflow.
+
+### Layout
+
+- `notebooks/`: model evaluation notebooks.
+- `outputs/predictions/`: ASR prediction tables, one file per model.
+- `reports/`: downstream complaint reports.
+
+### Current result scope
+
+The checked-in ASR CSVs are smoke runs on **3 test clips** (`N_EVAL = 3`). They confirm that the notebooks ran, but they are not full-split benchmark scores. Set `N_EVAL = None` only when ready to evaluate the complete test split.
+
+`demo_complaint_report_simulated_dates.csv` contains 300 rows built from 12 hand-written demo utterances repeated 25 times. Its dates are simulated, and it is not a model prediction or an MGB-3 result.
+
+Each notebook's final save cell writes:
+
+- `outputs/predictions/asr_results_<model>.csv`: model hypotheses and evaluation fields.
+- `reports/mgb3_complaint_predictions_<model>.csv`: complaint labels from that model's MGB-3 hypotheses, with no fabricated dates.
+- `reports/demo_complaint_report_simulated_dates.csv`: the illustrative demo report.
+
+### Running
+
+Open a notebook from this repository, select the `egyptian_asr_data` Jupyter kernel, and run cells in order. The notebook reads manifests and audio from `Data_phase`; audio remains local, while the current split manifests are tracked in Git. Start with `N_EVAL = 3` to confirm the path and model, then decide whether to run the full test split.
+
+### Set up the model libraries
+
+Activate the same environment created from `Data_phase/environment.yml`, then install the additional model packages:
+
+```powershell
+conda activate egyptian_asr_data
+python -m pip install transformers accelerate sentence-transformers sentencepiece protobuf
+```
+
+Install PyTorch separately for your machine. For NVIDIA GPU support, select **Windows / Pip / Python / CUDA** on the [official PyTorch installation page](https://pytorch.org/get-started/locally/) and run its generated command in the activated environment. Verify GPU access with:
+
+```powershell
+python -c "import torch; print('PyTorch:', torch.__version__); print('CUDA:', torch.cuda.is_available()); print('GPU:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'Not detected')"
+```
+
+In VS Code, select the `egyptian_asr_data` interpreter/kernel. The notebooks locate `Data_phase` relative to the repository, so teammates can clone the private repository into a different drive or folder.
