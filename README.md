@@ -153,6 +153,14 @@ This phase evaluates the ArTST v2 and Whisper ASR notebooks on the local MGB-3 t
 
 The checked-in ASR CSVs are smoke runs on **3 test clips** (`N_EVAL = 3`). They confirm that the notebooks ran, but they are not full-split benchmark scores. Set `N_EVAL = None` only when ready to evaluate the complete test split.
 
+### Plots from the current results
+
+The charts below are generated from the saved prediction CSVs. They summarize the same **three-clip smoke run** and should not be treated as final model rankings.
+
+![WER and CER comparison for the three-clip MGB-3 smoke run](Model_phase/reports/figures/asr_error_rates_smoke_run.svg)
+
+![Per-record real-time factor comparison for the three-clip MGB-3 smoke run](Model_phase/reports/figures/asr_rtf_per_record_smoke_run.svg)
+
 `demo_complaint_report_simulated_dates.csv` contains 300 rows built from 12 hand-written demo utterances repeated 25 times. Its dates are simulated, and it is not a model prediction or an MGB-3 result.
 
 Each notebook's final save cell writes:

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="600" viewBox="0 0 1000 600"><rect width="100%" height="100%" fill="#fff"/><style>text{font-family:Segoe UI,Arial,sans-serif;fill:#172033} .muted{fill:#627086} .grid{stroke:#dce3ed;stroke-width:1} .axis{stroke:#526176;stroke-width:1.4}</style><text x="64" y="50" font-size="29" font-weight="700">ASR Error Rates</text><text x="64" y="82" font-size="16" class="muted">MGB-3 test split · smoke run on 3 clips · lower is better</text>
+<line x1="100" y1="455.0" x2="950" y2="455.0" class="grid"/>
+<text x="82.0" y="460.0" font-size="13" text-anchor="end" class="muted">0%</text>
+<line x1="100" y1="376.2" x2="950" y2="376.2" class="grid"/>
+<text x="82.0" y="381.2" font-size="13" text-anchor="end" class="muted">20%</text>
+<line x1="100" y1="297.5" x2="950" y2="297.5" class="grid"/>
+<text x="82.0" y="302.5" font-size="13" text-anchor="end" class="muted">40%</text>
+<line x1="100" y1="218.8" x2="950" y2="218.8" class="grid"/>
+<text x="82.0" y="223.8" font-size="13" text-anchor="end" class="muted">60%</text>
+<line x1="100" y1="140.0" x2="950" y2="140.0" class="grid"/>
+<text x="82.0" y="145.0" font-size="13" text-anchor="end" class="muted">80%</text>
+<line x1="100" y1="140" x2="100" y2="455" class="axis"/><line x1="100" y1="455" x2="950" y2="455" class="axis"/>
+<g transform="translate(35,300) rotate(-90)"><text font-size="14" text-anchor="middle" class="muted">Error rate (%)</text></g>
+<rect x="243.0" y="198.3" width="92" height="256.7" rx="5" fill="#386CB0"/>
+<text x="289.0" y="188.3" font-size="15" text-anchor="middle" class="">65.2%</text>
+<rect x="345.0" y="275.8" width="92" height="179.2" rx="5" fill="#7FC97F"/>
+<text x="391.0" y="265.8" font-size="15" text-anchor="middle" class="">45.5%</text>
+<text x="340.0" y="489.0" font-size="18" text-anchor="middle" class="">ArTST v2</text>
+<rect x="613.0" y="302.5" width="92" height="152.5" rx="5" fill="#386CB0"/>
+<text x="659.0" y="292.5" font-size="15" text-anchor="middle" class="">38.7%</text>
+<rect x="715.0" y="392.7" width="92" height="62.3" rx="5" fill="#7FC97F"/>
+<text x="761.0" y="382.7" font-size="15" text-anchor="middle" class="">15.8%</text>
+<text x="710.0" y="489.0" font-size="18" text-anchor="middle" class="">Whisper</text>
+<rect x="705" y="112" width="18" height="18" rx="3" fill="#386CB0"/>
+<text x="733.0" y="127.0" font-size="14" text-anchor="start" class="">WER</text>
+<rect x="805" y="112" width="18" height="18" rx="3" fill="#7FC97F"/>
+<text x="833.0" y="127.0" font-size="14" text-anchor="start" class="">CER</text>
+<text x="64.0" y="548.0" font-size="13" text-anchor="start" class="muted">Recalculated from the saved reference and hypothesis text in the prediction CSVs.</text>
+</svg>
