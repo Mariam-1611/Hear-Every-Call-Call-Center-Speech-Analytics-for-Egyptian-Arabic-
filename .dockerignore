@@ -1,0 +1,9 @@
+.git
+.git/**
+**/__pycache__/
+**/.ipynb_checkpoints/
+Data_phase/data/raw/
+Data_phase/data/interim/
+Data_phase/data/processed/
+Model_phase/checkpoints/
+**/*.pyc

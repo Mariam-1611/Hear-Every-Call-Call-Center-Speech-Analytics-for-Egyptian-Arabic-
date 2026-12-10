@@ -2,6 +2,8 @@
 
 This repository contains the data preparation and ASR model evaluation phases for the Egyptian Arabic speech analytics project. Run commands below from the repository root unless a step says otherwise.
 
+See [`PROJECT_STATUS.md`](PROJECT_STATUS.md) for the staged progress report, including MGB-3 preprocessing decisions and open issues, all current model results, the complete error analysis, and Docker readiness.
+
 ## Repository layout
 
 - `Data_phase/`: MGB-3 download, inspection, extraction, validation, transcript review, normalization, and split generation.
@@ -17,6 +19,11 @@ This phase contains reusable data-preparation scripts, documentation, and the Co
 ```text
 .
 ├── README.md
+├── Dockerfile                # CPU-based saved-results demo image
+├── .dockerignore             # Excludes local datasets and notebook clutter
+├── docker/
+│   ├── demo.py               # Prints saved metrics and error-analysis summary
+│   └── README.md             # Docker build/run and current readiness limits
 ├── Data_phase/
 │   ├── configs/             # Dataset and pipeline configuration
 │   ├── data/
@@ -35,9 +42,25 @@ This phase contains reusable data-preparation scripts, documentation, and the Co
     │   └── predictions/     # Per-model ASR predictions
     ├── reports/
     │   ├── figures/         # Full-test and smoke-run charts
-    │   └── *.csv            # Comparison and complaint reports
+    │   ├── *.csv            # Comparison, error, and complaint reports
+    │   └── error_analysis.md # Word error counts and recurring hard cases
     └── checkpoints/         # Local model adapters and checkpoints (ignored)
 ```
+
+## Docker demo (interim)
+
+The current Docker image runs a quick saved-results demo from the repository
+root:
+
+```powershell
+docker build -t hear-every-call:mgb3-candidate .
+docker run --rm hear-every-call:mgb3-candidate
+```
+
+It prints the saved full-test comparison, the error-analysis summary, prediction
+examples, and the included training/evaluation charts. It does not rerun ASR
+inference. Per-clip error counts for all five models are bundled in
+`error_analysis_all_test.csv`. The image uses saved prediction and report files; it does not include LoRA adapters, base checkpoints, or MGB-3 audio. See [`docker/README.md`](docker/README.md) for the remaining requirements before this can be published as the final submission image.
 
 Data phase folders in more detail:
 
@@ -186,6 +209,22 @@ This phase evaluates the ArTST v2 and Whisper ASR notebooks on the local MGB-3 t
 - ArTST v2 LoRA training uses 921 train and 102 validation clips, source-disjoint from the 131-clip test split. It targets `q_proj` and `v_proj` with rank 16, alpha 32, dropout 0.05, and trains 1,179,648 parameters (0.7742% of 152,370,048). Training is configured for up to five epochs with early stopping (patience 2); the saved notebook run shows four completed epochs. Best validation WER was 59.79% at epoch 2, which is the checkpoint-selection metric. Validation loss continued to its minimum at epoch 4 (0.4248), so the lowest-loss epoch is not the selected checkpoint. The run used an NVIDIA GeForce RTX 4050 Laptop GPU.
 - `reports/mgb3_model_comparison_full_test.csv` records the five-model full-test comparison, including external Whisper Large-v3-Turbo. The ArTST LoRA notebook's final comparison cell writes the current comparison metrics to this path.
 
+### Model ranking on this test split
+
+All five prediction files use the same 131 test records and the same `normalized_no_ellipses` references. On this MGB-3 evaluation, **Whisper Large-v3-Turbo is the strongest overall result**: it has the lowest WER/CER (44.58% / 21.10%), the highest code-switch F1 (38.46%), the highest semantic similarity (0.897), and the fastest mean RTF (0.083). This is a zero-shot evaluation of an external code-switch checkpoint, not a model fine-tuned by this project.
+
+Among the models fine-tuned on MGB-3, **ArTST v2 + LoRA has the lowest WER and CER** (50.20% / 24.13%). LoRA improved ArTST's WER and CER versus its zero-shot baseline, but its English-word F1 decreased from 16.00% to 9.52%. Whisper-small LoRA also improved over its zero-shot baseline, though its WER remains higher (66.55%). The English-word F1 values are based on only 19 English reference words and should be treated as preliminary.
+
+| Model | WER ↓ | CER ↓ | English-word F1 ↑ | Semantic similarity ↑ | Mean RTF ↓ |
+|---|---:|---:|---:|---:|---:|
+| Whisper Large-v3-Turbo (external, zero-shot) | 44.58% | 21.10% | 38.46% | 0.897 | 0.083 |
+| ArTST v2 + LoRA | 50.20% | 24.13% | 9.52% | 0.865 | 0.126 |
+| ArTST v2 (zero-shot) | 54.24% | 29.32% | 16.00% | 0.839 | 0.117 |
+| Whisper-small + LoRA | 66.55% | 30.95% | 0.00% | 0.836 | 0.122 |
+| Whisper-small (zero-shot) | 76.95% | 45.76% | 0.00% | 0.804 | 0.150 |
+
+The comparison CSV includes precision, recall, support count, and run scope. Error rates and semantic scores reflect the saved prediction files; code-switch metrics use exact English-token matches.
+
 ### Plots from the current results
 
 The following charts show the full 131-clip test results and the recorded ArTST LoRA validation trajectory:
@@ -193,6 +232,8 @@ The following charts show the full 131-clip test results and the recorded ArTST 
 ![Full test-set WER and CER comparison across five models](Model_phase/reports/figures/full_test_error_rates.svg)
 
 ![Full test-set mean real-time factor across five models](Model_phase/reports/figures/full_test_mean_rtf.svg)
+
+![English-word code-switch F1 comparison across five models (19 reference words)](Model_phase/reports/figures/full_test_code_switch_f1.svg)
 
 ![ArTST v2 LoRA training and validation metrics by epoch](Model_phase/reports/figures/artst_lora_training_history.svg)
 
