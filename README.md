@@ -152,7 +152,7 @@ This phase evaluates the ArTST v2 and Whisper ASR notebooks on the local MGB-3 t
 ### Current result scope
 
 - `outputs/predictions/asr_results_whisper.csv` and `reports/mgb3_complaint_predictions_whisper.csv` contain the **full 131-clip MGB-3 test-split evaluation** (`N_EVAL = None`) for the zero-shot external Whisper Large-v3-Turbo checkpoint (`WER 44.58%`, `CER 21.10%`, `Code-Switch F1 38.46%` on `n=19` reference English words, `Semantic similarity 0.897`, `Mean RTF 0.083`).
-- `outputs/predictions/asr_results_artst_v2.csv` and `reports/mgb3_complaint_predictions_artst_v2.csv` are still smoke runs on **3 test clips** (`N_EVAL = 3`). Set `N_EVAL = None` in `mgb3_artst.ipynb` when ready to evaluate the complete test split.
+- `outputs/predictions/asr_results_artst_v2.csv` and `reports/mgb3_complaint_predictions_artst_v2.csv` contain the **full 131-clip MGB-3 test-split evaluation** (`N_EVAL = None`) for zero-shot `MBZUAI/artst_asr_v2` (`WER 54.24%` / `51.49%` repeat-removed, `CER 29.32%`, `Code-Switch F1 16.00%` on `n=19` reference English words, `Semantic similarity 0.839`, `Mean RTF 0.117`).
 - `outputs/predictions/asr_results_whisper_small_zeroshot.csv` and `outputs/predictions/asr_results_whisper_small_lora.csv` contain the **full 131-clip MGB-3 test-split evaluation** from `mgb3_whisper_small_lora.ipynb`: `openai/whisper-small` zero-shot (`WER 76.95%`, `CER 45.76%`, `Code-Switch F1 0.00%` on `n=19`, `Semantic similarity 0.804`, `Mean RTF 0.150`) vs. after MGB-3 LoRA fine-tuning on `train_manifest.csv` / `val_manifest.csv` (`WER 66.55%`, `CER 30.95%`, `Code-Switch F1 0.00%` on `n=19`, `Semantic similarity 0.836`, `Mean RTF 0.122`). Local checkpoints remain ignored under `Model_phase/checkpoints/`.
 
 ### Plots from the current results
