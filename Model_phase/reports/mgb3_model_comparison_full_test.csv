@@ -1,0 +1,6 @@
+﻿model,training_scope,test_clips,wer_pct,cer_pct,code_switch_precision_pct,code_switch_recall_pct,code_switch_f1_pct,reference_english_words,semantic_similarity_cosine,mean_rtf
+Whisper Large-v3-Turbo (external CS),External code-switch checkpoint; zero-shot evaluation here,131,44.58,21.1,71.43,26.32,38.46,19,0.897,0.083
+ArTST v2 + LoRA,LoRA fine-tuned on MGB-3 train; selected with validation,131,50.2,24.13,50.0,5.26,9.52,19,0.865,0.126
+ArTST v2 (zero-shot),Pretrained MBZUAI checkpoint; no MGB-3 fine-tuning,131,54.24,29.32,33.33,10.53,16.0,19,0.839,0.117
+Whisper-small + LoRA,LoRA fine-tuned on MGB-3 train; selected with validation,131,66.55,30.95,0.0,0.0,0.0,19,0.836,0.122
+Whisper-small (zero-shot),OpenAI pretrained checkpoint; no MGB-3 fine-tuning,131,76.95,45.76,0.0,0.0,0.0,19,0.804,0.15

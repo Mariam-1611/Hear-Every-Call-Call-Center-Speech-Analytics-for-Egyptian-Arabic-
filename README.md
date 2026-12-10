@@ -12,7 +12,34 @@ This repository contains the data preparation and ASR model evaluation phases fo
 
 This phase contains reusable data-preparation scripts, documentation, and the Conda environment file. The folder skeleton is tracked in Git using `.gitkeep` placeholders. Raw dataset files, extracted audio, processed audio, and generated reports remain local and are ignored by Git. The current train/validation/test manifest CSVs are tracked in Git and include transcripts.
 
-### Project structure
+### Repository project structure
+
+```text
+.
+├── README.md
+├── Data_phase/
+│   ├── configs/             # Dataset and pipeline configuration
+│   ├── data/
+│   │   ├── manifests/       # Train, validation, and test manifests
+│   │   ├── raw/             # Original downloads (local only)
+│   │   ├── interim/         # Extracted and validated audio (local only)
+│   │   └── processed/       # Model-ready data (local only)
+│   ├── docs/                # Data notes and decisions
+│   ├── notebooks/           # Data exploration notebooks
+│   ├── reports/             # Data quality and review reports
+│   ├── scripts/             # Dataset preparation commands
+│   └── src/                 # Dataset adapters and shared utilities
+└── Model_phase/
+    ├── notebooks/           # ArTST and Whisper evaluation / LoRA
+    ├── outputs/
+    │   └── predictions/     # Per-model ASR predictions
+    ├── reports/
+    │   ├── figures/         # Full-test and smoke-run charts
+    │   └── *.csv            # Comparison and complaint reports
+    └── checkpoints/         # Local model adapters and checkpoints (ignored)
+```
+
+Data phase folders in more detail:
 
 ```text
 Data_phase/
@@ -145,19 +172,31 @@ This phase evaluates the ArTST v2 and Whisper ASR notebooks on the local MGB-3 t
 
 ### Layout
 
-- `notebooks/`: model evaluation and LoRA fine-tuning notebooks (`mgb3_whisper.ipynb`, `mgb3_whisper_small_lora.ipynb`, `mgb3_artst.ipynb`).
+- `notebooks/`: model evaluation and LoRA fine-tuning notebooks (`mgb3_whisper.ipynb`, `mgb3_whisper_small_lora.ipynb`, `mgb3_artst.ipynb`, `mgb3_artst_lora.ipynb`).
 - `outputs/predictions/`: ASR prediction tables, one file per model.
 - `reports/`: downstream complaint reports.
+- `reports/figures/`: model comparison and training figures.
 
 ### Current result scope
 
 - `outputs/predictions/asr_results_whisper.csv` and `reports/mgb3_complaint_predictions_whisper.csv` contain the **full 131-clip MGB-3 test-split evaluation** (`N_EVAL = None`) for the zero-shot external Whisper Large-v3-Turbo checkpoint (`WER 44.58%`, `CER 21.10%`, `Code-Switch F1 38.46%` on `n=19` reference English words, `Semantic similarity 0.897`, `Mean RTF 0.083`).
 - `outputs/predictions/asr_results_artst_v2.csv` and `reports/mgb3_complaint_predictions_artst_v2.csv` contain the **full 131-clip MGB-3 test-split evaluation** (`N_EVAL = None`) for zero-shot `MBZUAI/artst_asr_v2` (`WER 54.24%` / `51.49%` repeat-removed, `CER 29.32%`, `Code-Switch F1 16.00%` on `n=19` reference English words, `Semantic similarity 0.839`, `Mean RTF 0.117`).
 - `outputs/predictions/asr_results_whisper_small_zeroshot.csv` and `outputs/predictions/asr_results_whisper_small_lora.csv` contain the **full 131-clip MGB-3 test-split evaluation** from `mgb3_whisper_small_lora.ipynb`: `openai/whisper-small` zero-shot (`WER 76.95%`, `CER 45.76%`, `Code-Switch F1 0.00%` on `n=19`, `Semantic similarity 0.804`, `Mean RTF 0.150`) vs. after MGB-3 LoRA fine-tuning on `train_manifest.csv` / `val_manifest.csv` (`WER 66.55%`, `CER 30.95%`, `Code-Switch F1 0.00%` on `n=19`, `Semantic similarity 0.836`, `Mean RTF 0.122`). Local checkpoints remain ignored under `Model_phase/checkpoints/`.
+- `outputs/predictions/asr_results_artst_v2_lora.csv` contains the **full 131-clip MGB-3 test-split evaluation** from `mgb3_artst_lora.ipynb`: `MBZUAI/artst_asr_v2` with LoRA (`WER 50.20%`, `CER 24.13%`, `Code-Switch F1 9.52%` on `n=19` reference English words, `Semantic similarity 0.865`, `Mean RTF 0.126`). Against zero-shot ArTST v2, LoRA improves WER by 4.04 percentage points and CER by 5.19 points, and raises semantic similarity by 0.026; English code-switch F1 falls by 6.48 points. The test has only 19 reference English words, so code-switch scores are especially sensitive to individual words.
+- ArTST v2 LoRA training uses 921 train and 102 validation clips, source-disjoint from the 131-clip test split. It targets `q_proj` and `v_proj` with rank 16, alpha 32, dropout 0.05, and trains 1,179,648 parameters (0.7742% of 152,370,048). Training is configured for up to five epochs with early stopping (patience 2); the saved notebook run shows four completed epochs. Best validation WER was 59.79% at epoch 2, which is the checkpoint-selection metric. Validation loss continued to its minimum at epoch 4 (0.4248), so the lowest-loss epoch is not the selected checkpoint. The run used an NVIDIA GeForce RTX 4050 Laptop GPU.
+- `reports/mgb3_model_comparison_full_test.csv` records the five-model full-test comparison, including external Whisper Large-v3-Turbo. The ArTST LoRA notebook's final comparison cell writes the current comparison metrics to this path.
 
 ### Plots from the current results
 
-The charts below were generated from the earlier **three-clip smoke run** (`N_EVAL = 3`) and should not be treated as final full-split model rankings.
+The following charts show the full 131-clip test results and the recorded ArTST LoRA validation trajectory:
+
+![Full test-set WER and CER comparison across five models](Model_phase/reports/figures/full_test_error_rates.svg)
+
+![Full test-set mean real-time factor across five models](Model_phase/reports/figures/full_test_mean_rtf.svg)
+
+![ArTST v2 LoRA training and validation metrics by epoch](Model_phase/reports/figures/artst_lora_training_history.svg)
+
+The earlier three-clip smoke-run charts below are kept only as setup diagnostics; do not use them to rank models.
 
 ![WER and CER comparison for the three-clip MGB-3 smoke run](Model_phase/reports/figures/asr_error_rates_smoke_run.svg)
 
