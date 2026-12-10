@@ -145,17 +145,19 @@ This phase evaluates the ArTST v2 and Whisper ASR notebooks on the local MGB-3 t
 
 ### Layout
 
-- `notebooks/`: model evaluation notebooks.
+- `notebooks/`: model evaluation and LoRA fine-tuning notebooks (`mgb3_whisper.ipynb`, `mgb3_whisper_small_lora.ipynb`, `mgb3_artst.ipynb`).
 - `outputs/predictions/`: ASR prediction tables, one file per model.
 - `reports/`: downstream complaint reports.
 
 ### Current result scope
 
-The checked-in ASR CSVs are smoke runs on **3 test clips** (`N_EVAL = 3`). They confirm that the notebooks ran, but they are not full-split benchmark scores. Set `N_EVAL = None` only when ready to evaluate the complete test split.
+- `outputs/predictions/asr_results_whisper.csv` and `reports/mgb3_complaint_predictions_whisper.csv` contain the **full 131-clip MGB-3 test-split evaluation** (`N_EVAL = None`) for the zero-shot external Whisper Large-v3-Turbo checkpoint (`WER 44.58%`, `CER 21.10%`, `Code-Switch F1 38.46%` on `n=19` reference English words, `Semantic similarity 0.897`, `Mean RTF 0.083`).
+- `outputs/predictions/asr_results_artst_v2.csv` and `reports/mgb3_complaint_predictions_artst_v2.csv` are still smoke runs on **3 test clips** (`N_EVAL = 3`). Set `N_EVAL = None` in `mgb3_artst.ipynb` when ready to evaluate the complete test split.
+- `outputs/predictions/asr_results_whisper_small_zeroshot.csv` and `outputs/predictions/asr_results_whisper_small_lora.csv` contain the **full 131-clip MGB-3 test-split evaluation** from `mgb3_whisper_small_lora.ipynb`: `openai/whisper-small` zero-shot (`WER 76.95%`, `CER 45.76%`, `Code-Switch F1 0.00%` on `n=19`, `Semantic similarity 0.804`, `Mean RTF 0.150`) vs. after MGB-3 LoRA fine-tuning on `train_manifest.csv` / `val_manifest.csv` (`WER 66.55%`, `CER 30.95%`, `Code-Switch F1 0.00%` on `n=19`, `Semantic similarity 0.836`, `Mean RTF 0.122`). Local checkpoints remain ignored under `Model_phase/checkpoints/`.
 
 ### Plots from the current results
 
-The charts below are generated from the saved prediction CSVs. They summarize the same **three-clip smoke run** and should not be treated as final model rankings.
+The charts below were generated from the earlier **three-clip smoke run** (`N_EVAL = 3`) and should not be treated as final full-split model rankings.
 
 ![WER and CER comparison for the three-clip MGB-3 smoke run](Model_phase/reports/figures/asr_error_rates_smoke_run.svg)
 
@@ -179,7 +181,7 @@ Activate the same environment created from `Data_phase/environment.yml`, then in
 
 ```powershell
 conda activate egyptian_asr_data
-python -m pip install transformers accelerate sentence-transformers sentencepiece protobuf
+python -m pip install transformers accelerate peft sentence-transformers sentencepiece protobuf
 ```
 
 Install PyTorch separately for your machine. For NVIDIA GPU support, select **Windows / Pip / Python / CUDA** on the [official PyTorch installation page](https://pytorch.org/get-started/locally/) and run its generated command in the activated environment. Verify GPU access with:
