@@ -4,10 +4,22 @@ This repository contains the data preparation and ASR model evaluation phases fo
 
 See [`PROJECT_STATUS.md`](PROJECT_STATUS.md) for the staged progress report, including MGB-3 preprocessing decisions and open issues, all current model results, the complete error analysis, and Docker readiness.
 
+### Code-switch data preparation (in progress)
+
+The current local snapshot is **not split or merged with MGB-3**. To extract and prepare it in the active project environment, run from the repository root:
+
+```powershell
+python Data_phase\scripts\extract_codeswitch.py
+python Data_phase\scripts\validate_codeswitch.py
+python Data_phase\scripts\process_codeswitch.py
+```
+
+The CodeSwitch processing script preserves the raw transcript and creates a punctuation-light `asr_transcript` view (Arabic/English question marks and commas plus repeated dots/ellipsis are replaced with spaces). It flags explicit bracketed non-speech tags without rewriting the transcript. The current processed manifest has 44,987 Arabic-only or Arabic/English mixed rows: 123 English-only rows, 78 clips shorter than 0.5 seconds, and one empty transcript were excluded while audio files were retained. Another 3,288 in-scope clips between 0.5 and 1 second are retained pending manual review. Do not create train/validation/test splits or merge this dataset into MGB-3 yet: source/session IDs are missing, so leakage across adjacent segments cannot be ruled out. See [`Data_phase/docs/codeswitch_dataset_audit.md`](Data_phase/docs/codeswitch_dataset_audit.md) for the audit and proposed Phase 2 gates.
+
 ## Repository layout
 
 - `Data_phase/`: MGB-3 download, inspection, extraction, validation, transcript review, normalization, and split generation.
-- `Model_phase/`: ArTST v2 and Whisper notebooks, prediction outputs, and complaint-analysis reports.
+- `Model_phase/`: ArTST v2 and Whisper experiments, prediction outputs, saved comparison records, and complaint-analysis reports.
 - `Data_phase/data/`: dataset storage. Raw Parquet files, extracted WAV audio, and processed audio remain local; the current train/validation/test manifest CSVs are tracked in Git and contain transcript text.
 
 ## 1. Data phase — MGB-3
@@ -19,7 +31,7 @@ This phase contains reusable data-preparation scripts, documentation, and the Co
 ```text
 .
 ├── README.md
-├── Dockerfile                # CPU-based saved-results demo image
+├── Dockerfile                # Offline CPU inference demo image
 ├── .dockerignore             # Excludes local datasets and notebook clutter
 ├── docker/
 │   ├── demo.py               # Prints saved metrics and error-analysis summary
@@ -37,7 +49,7 @@ This phase contains reusable data-preparation scripts, documentation, and the Co
 │   ├── scripts/             # Dataset preparation commands
 │   └── src/                 # Dataset adapters and shared utilities
 └── Model_phase/
-    ├── notebooks/           # ArTST and Whisper evaluation / LoRA
+    ├── notebooks/           # ArTST and Whisper evaluation/fine-tuning notebooks
     ├── outputs/
     │   └── predictions/     # Per-model ASR predictions
     ├── reports/
@@ -47,20 +59,17 @@ This phase contains reusable data-preparation scripts, documentation, and the Co
     └── checkpoints/         # Local model adapters and checkpoints (ignored)
 ```
 
-## Docker demo (interim)
+## Docker submission & offline CPU demo
 
-The current Docker image runs a quick saved-results demo from the repository
-root:
+The latest supplied log shows the local image `mariam1611/dsai456-2627-hear-every-call:final` (ID `3c40a3b1cd83`, 5.35 GB) built successfully and its default CPU run completed in 47.5 seconds on five test clips. That build predates the latest cleanup and documentation edits, so rebuild to package the current source. The default command live-evaluates five selected test clips; the 131-clip benchmark it prints is precomputed. Stage the 131 MGB-3 test WAVs and trained LoRA adapters, then rebuild and run from the repository root:
 
 ```powershell
-docker build -t hear-every-call:mgb3-candidate .
-docker run --rm hear-every-call:mgb3-candidate
+python docker\stage_docker_assets.py
+docker build -t mariam1611/dsai456-2627-hear-every-call:final .
+docker run --rm mariam1611/dsai456-2627-hear-every-call:final
 ```
 
-It prints the saved full-test comparison, the error-analysis summary, prediction
-examples, and the included training/evaluation charts. It does not rerun ASR
-inference. Per-clip error counts for all five models are bundled in
-`error_analysis_all_test.csv`. The image uses saved prediction and report files; it does not include LoRA adapters, base checkpoints, or MGB-3 audio. See [`docker/README.md`](docker/README.md) for the remaining requirements before this can be published as the final submission image.
+With fixed `SEED = 42` and pinned dependencies (`torch==2.15.0` CPU + `docker/requirements.txt`), the default command loads cached base checkpoints and trained LoRA adapters (`ArTST v2 + LoRA` and `Whisper-small + LoRA`) **offline with no training**, evaluates 5 representative MGB-3 test clips, and prints saved 131-clip benchmark scores, LoRA training curves, acoustic vocal-tone/complaint analytics, and error analysis. `python /app/docker/demo.py --full` requests live evaluation on all 131 clips and takes longer than five minutes. The clean-machine pull/run and Docker Hub push remain unverified. See [`docker/README.md`](docker/README.md) for the requirement-by-requirement status.
 
 Data phase folders in more detail:
 
@@ -195,7 +204,7 @@ This phase evaluates the ArTST v2 and Whisper ASR notebooks on the local MGB-3 t
 
 ### Layout
 
-- `notebooks/`: model evaluation and LoRA fine-tuning notebooks (`mgb3_whisper.ipynb`, `mgb3_whisper_small_lora.ipynb`, `mgb3_artst.ipynb`, `mgb3_artst_lora.ipynb`).
+- `notebooks/`: model evaluation and fine-tuning notebooks. The five reported MGB-3 test results come from the four Whisper/ArTST notebooks. Qwen3-ASR was evaluated zero-shot on the full validation split; its metrics-only record is retained at `reports/qwen3_asr_validation_pilot_metrics.csv`, while its notebook and per-clip predictions were removed. This validation result is not part of the full-test comparison.
 - `outputs/predictions/`: ASR prediction tables, one file per model.
 - `reports/`: downstream complaint reports.
 - `reports/figures/`: model comparison and training figures.

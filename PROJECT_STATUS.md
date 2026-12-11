@@ -32,7 +32,7 @@ This report separates the current work into data preparation, ASR experiments, e
 
 ## 2. ASR model experiments on MGB-3
 
-Four notebooks produce five model results. All five saved prediction files contain the same 131 test IDs and the same `normalized_no_ellipses` references.
+Four original notebooks produce the five completed model results. All five saved prediction files contain the same 131 test IDs and the same `normalized_no_ellipses` references.
 
 | Model | Training on MGB-3 | WER | CER |
 |---|---|---:|---:|
@@ -47,9 +47,14 @@ Zero-shot here means no fine-tuning on this MGB-3 training split; the checkpoint
 ### Interpretation limits
 
 - The test references contain only 19 English words, so code-switch F1 has very little support and must be reported with that count.
-- LoRA adapter files and base model checkpoints are local-only and are not committed or bundled in the saved-results Docker image. The external Whisper Large-v3-Turbo checkpoint is also cached locally but not bundled.
-- The base checkpoints are cached on this laptop (approximately 0.58 GB ArTST, 0.90 GB Whisper-small, and 1.51 GB external Whisper Turbo), but are not copied into the Docker image. The test audio is about 0.86 GB.
+- LoRA adapter files and base model checkpoints are not committed to Git. The latest local Docker candidate bundles the ArTST and Whisper-small bases/adapters plus staged test audio; the external Whisper Large-v3-Turbo checkpoint is not bundled.
+- The local Docker staging log reports 113.82 MB for 131 test WAVs and two LoRA adapters. The image also prefetches the ArTST and Whisper-small base checkpoints during the build. Raw MGB-3 audio remains outside Git.
 - The saved results prove the evaluations were recorded, but not that each model can currently be reproduced from a clean offline image.
+
+### Additional model pilots retained for audit
+
+- Qwen3-ASR-0.6B was evaluated zero-shot on all 102 validation clips. The recorded result is WER 55.82%, CER 28.56%, code-switch F1 17.65% on 76 reference English words, and mean RTF 0.271 on CUDA. The projected 131-clip runtime was 878 seconds on that CUDA run, so it was not selected for the CPU Docker demo. Its metrics-only record remains at `Model_phase/reports/qwen3_asr_validation_pilot_metrics.csv`; the notebook and per-clip predictions were removed. This validation result is not a full-test comparison.
+- Metro-ASR Small is not used for the MGB-3 comparison: its published model card lists MGB-3 among its training data, and split-level overlap with our test records is not established.
 
 ## 3. Error analysis
 
@@ -64,26 +69,35 @@ The report retains every test case. For a presentation, use a few representative
 
 ## 4. Code-switch dataset status
 
-The local `Seif-Eldeen-Sameh/asr_codeswitched_dataset` snapshot contains 50 Parquet shards, 45,189 rows, and about 3.67 GiB. A text-only scan found one blank transcript with a 1.55-second audio clip. The dataset has only a train split; its local schema does not include source/session IDs, so source-disjoint splitting and provenance-level deduplication cannot yet be verified. The Hugging Face card describes a mix of EJUST custom recordings and about 12,480 public-source clips. The card says the public source retains its own license; the upstream source page currently labels itself GPL. See [`Data_phase/docs/codeswitch_dataset_audit.md`](Data_phase/docs/codeswitch_dataset_audit.md) for findings and preprocessing steps. This dataset has not been processed or mixed with MGB-3.
+The local `Seif-Eldeen-Sameh/asr_codeswitched_dataset` snapshot contains 50 Parquet shards, 45,189 rows, and about 3.67 GiB. The WAVs were extracted and validated with no missing or unlisted files; combined duration is 34.11 hours. The current processed manifest contains 44,987 Arabic-only or Arabic/English mixed rows. It excludes 123 English-only rows, 78 clips under 0.5 seconds, and one empty transcript; audio files are retained. The review CSV contains 3,288 in-scope clips between 0.5 and 1 second, pending manual review. The processed text keeps the raw transcript and adds an `asr_transcript` view that removes selected punctuation; explicit bracketed non-speech annotations have a separate flag.
+
+Duplicate analysis found 632 exact full-transcript groups (2,532 rows; 1,900 extra copies after the first occurrence). Repeated short phrases can be legitimate, so transcript equality alone is not grounds to drop audio. Compare audio hashes and recover source/session provenance before splitting or removing duplicates. The current metadata does not establish source-disjoint splits. The Hugging Face card describes a mix of EJUST custom recordings and about 12,480 public-source clips; license/provenance review remains necessary. See [`Data_phase/docs/codeswitch_dataset_audit.md`](Data_phase/docs/codeswitch_dataset_audit.md) for audit findings and processing decisions.
+
+### Proposed Phase 2: code-switch data and controlled MGB-3 merge
+
+This phase is planned, not started. First finish listening review for the 3,288 short clips and investigate duplicate audio/provenance. Then create source-disjoint code-switch train/validation/test splits if reliable group IDs can be recovered. If not, document the leakage risk and avoid claiming a source-independent benchmark. Keep the existing MGB-3 test split fixed and untouched. Compare (1) MGB-3-only training with (2) MGB-3 train plus approved code-switch training data, selecting both on the same validation protocol and reporting results on the same held-out MGB-3 test. Also report the separate code-switch test only after its provenance and license are verified. Do not concatenate manifests and randomly split them: adjacent segments or duplicate audio could leak across partitions.
 
 ## 5. Docker status
 
-The current local image is an interim saved-results demo. Its default command prints the saved comparison, error-analysis summary, prediction examples, and chart names. It does not run ASR inference. The saved-results image does not include LoRA adapters, base checkpoints, or MGB-3 test audio.
+The latest Docker build recorded in the user-provided terminal log is the local tag `mariam1611/dsai456-2627-hear-every-call:final` (image ID `3c40a3b1cd83`, reported size 5.35 GB). The build completed successfully on Dec 11, 2026 (724.7 seconds), staged 131 MGB-3 test WAVs and two trained LoRA adapters (113.82 MB), and the default CPU run completed in 47.5 seconds on five clips (127.1 seconds of audio). The image uses `python:3.11.11-slim-bookworm`, CPU `torch==2.15.0`, pinned packages from `docker/requirements.txt`, pre-cached ArTST v2 and Whisper-small checkpoints, and offline runtime flags. That logged build predates the latest notebook/data/documentation cleanup in this working tree; rebuild before treating the local tag as synchronized with the current source.
 
-The CPU requirement is unresolved. A recorded ArTST full-test run took about 6 minutes 51 seconds on an NVIDIA GeForce RTX 4050 Laptop GPU. A separate CPU pilot on three test clips with dynamic int8 quantization, one beam, and a 128-token limit achieved RTF 0.208; at that pilot speed the 53.73-minute test audio would take about 11.18 minutes. The pilot settings are already more aggressive than the saved evaluation configuration, so a faster implementation or an assignment-approved scope change is needed to meet five minutes.
+**Scope limitation:** the default command performs live ASR evaluation on five deterministic test clips, then prints the saved 131-clip benchmark, training curves, and error analysis. It does not rerun ASR over all 131 clips. The optional `--full` path evaluates all 131 clips and is documented as exceeding five minutes. Therefore the default five-clip CPU demo has a recorded run under five minutes, but the full 131-clip live evaluation does not meet the five-minute requirement. The latest user-provided terminal log confirms local image ID `3c40a3b1cd83` (5.35 GB) and a successful 47.5-second CPU default run. The Docker API could not be queried from this review session, and the image must be rebuilt after the current cleanup. A Docker Hub push and clean-machine pull-and-run are unverified.
+
+The local image adds acoustic vocal-tone features and complaint analytics. These are heuristic audio/text signals; the MGB-3 clips do not have emotion labels, so they are demo analytics, not validated emotion-recognition results.
 
 ### Remaining Docker work
 
-1. Replace the saved-results command with an inference/evaluation runner and pin its complete runtime dependencies and model revisions.
-2. Confirm allowed model/data redistribution, then include the required base model weights and test inputs (or get an approved alternative).
-3. Meet the five-minute CPU limit with the required evaluation scope, and ensure the printed metrics match the documented configuration.
-4. Pull and run the final image on a clean machine; then publish the private team-named repository with the `final` tag and add the instructor collaborators when their Docker IDs are available.
+1. Confirm the required submission scope with the mentor: the default live evaluation currently covers five clips while the 131-clip metrics are precomputed.
+2. Confirm the MGB-3 audio and checkpoint redistribution terms before pushing the image to a registry.
+3. Pull the built tag on a clean machine and repeat the default CPU run; record its runtime and image digest.
+4. Push to the required private team-named Docker Hub repository, then add the instructor collaborators when their Docker IDs are available.
 
-Build and run the interim image from the repository root:
+Rebuild and run the current local candidate from the repository root:
 
 ```powershell
-docker build -t hear-every-call:mgb3-candidate .
-docker run --rm hear-every-call:mgb3-candidate
+python docker\stage_docker_assets.py
+docker build -t mariam1611/dsai456-2627-hear-every-call:final .
+docker run --rm mariam1611/dsai456-2627-hear-every-call:final
 ```
 
-Do not publish this interim tag as the final submission. The final image still needs a reproducible inference runner, the required model assets and evaluation inputs, and a demonstrated CPU run under five minutes. After the code-switch data is processed and the models are retrained/re-evaluated, regenerate the metrics and error report, update this status report, and build a new final image.
+The `final` tag is only a local candidate until the registry push and clean-machine verification are completed. After the code-switch data is processed and models are retrained/re-evaluated, regenerate the metrics and error report, update this status report, and rebuild the image if those artifacts are part of the submission.

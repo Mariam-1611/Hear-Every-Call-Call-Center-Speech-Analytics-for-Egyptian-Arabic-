@@ -4,3 +4,4 @@ ArTST v2 + LoRA,LoRA fine-tuned on MGB-3 train; selected with validation,131,50.
 ArTST v2 (zero-shot),Pretrained MBZUAI checkpoint; no MGB-3 fine-tuning,131,54.24,29.32,33.33,10.53,16.0,19,0.839,0.117
 Whisper-small + LoRA,LoRA fine-tuned on MGB-3 train; selected with validation,131,66.55,30.95,0.0,0.0,0.0,19,0.836,0.122
 Whisper-small (zero-shot),OpenAI pretrained checkpoint; no MGB-3 fine-tuning,131,76.95,45.76,0.0,0.0,0.0,19,0.804,0.15
+Wav2Vec2 XLS-R 300M + bilingual CTC/LoRA,XLS-R multilingual SSL encoder; bilingual CTC head and LoRA trained on MGB-3 train; selected on validation,131,100.0,100.0,0.0,0.0,0.0,19,,0.0085

@@ -19,5 +19,6 @@ __pycache__/
 
 # Model weights and training checkpoints (keep local)
 /Model_phase/checkpoints/
+/docker/staged/
 *.safetensors
 *.bin

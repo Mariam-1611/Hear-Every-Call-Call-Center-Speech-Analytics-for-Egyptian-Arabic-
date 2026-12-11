@@ -1,0 +1,2 @@
+﻿model,split,clips_scored,wer_pct,cer_pct,code_switch_precision_pct,code_switch_recall_pct,code_switch_f1_pct,reference_english_words,empty_hypotheses,mean_rtf,device,language_hint
+Qwen/Qwen3-ASR-0.6B-hf,validation_pilot,102,55.82,28.56,34.62,11.84,17.65,76,0,0.271,cuda,auto
