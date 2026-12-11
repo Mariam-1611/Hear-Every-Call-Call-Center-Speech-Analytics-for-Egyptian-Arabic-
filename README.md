@@ -61,7 +61,7 @@ This phase contains reusable data-preparation scripts, documentation, and the Co
 
 ## Docker submission & offline CPU demo
 
-The latest supplied log shows the local image `mariam1611/dsai456-2627-hear-every-call:final` (ID `3c40a3b1cd83`, 5.35 GB) built successfully and its default CPU run completed in 47.5 seconds on five test clips. That build predates the latest cleanup and documentation edits, so rebuild to package the current source. The default command live-evaluates five selected test clips; the 131-clip benchmark it prints is precomputed. Stage the 131 MGB-3 test WAVs and trained LoRA adapters, then rebuild and run from the repository root:
+The latest supplied log shows a successful rebuild of `mariam1611/dsai456-2627-hear-every-call:final`; its default CPU run completed in 55.9 seconds on five test clips. The README/status text has since been updated with that run, so rebuild once more before pushing to include the latest docs. The default command live-evaluates five selected test clips; the 131-clip benchmark it prints is precomputed. Stage the 131 MGB-3 test WAVs and trained LoRA adapters, then rebuild and run from the repository root:
 
 ```powershell
 python docker\stage_docker_assets.py
@@ -69,7 +69,7 @@ docker build -t mariam1611/dsai456-2627-hear-every-call:final .
 docker run --rm mariam1611/dsai456-2627-hear-every-call:final
 ```
 
-With fixed `SEED = 42` and pinned dependencies (`torch==2.15.0` CPU + `docker/requirements.txt`), the default command loads cached base checkpoints and trained LoRA adapters (`ArTST v2 + LoRA` and `Whisper-small + LoRA`) **offline with no training**, evaluates 5 representative MGB-3 test clips, and prints saved 131-clip benchmark scores, LoRA training curves, acoustic vocal-tone/complaint analytics, and error analysis. `python /app/docker/demo.py --full` requests live evaluation on all 131 clips and takes longer than five minutes. The clean-machine pull/run and Docker Hub push remain unverified. See [`docker/README.md`](docker/README.md) for the requirement-by-requirement status.
+With fixed `SEED = 42` and pinned dependencies (`torch==2.15.0` CPU + `docker/requirements.txt`), the default command loads cached base checkpoints and trained LoRA adapters (`ArTST v2 + LoRA` and `Whisper-small + LoRA`) **offline with no training**, evaluates 5 representative MGB-3 test clips, and prints saved 131-clip benchmark scores, LoRA training curves, acoustic vocal-tone/complaint analytics, and error analysis. The latest supplied run completed in 55.9 seconds. `python /app/docker/demo.py --full` requests live evaluation on all 131 clips and takes longer than five minutes. The clean-machine pull/run and Docker Hub push remain unverified. See [`docker/README.md`](docker/README.md) for the requirement-by-requirement status.
 
 Data phase folders in more detail:
 

@@ -1,6 +1,6 @@
 # Docker Submission & Offline CPU Verification
 
-The latest user-provided terminal log shows a successful local build for `mariam1611/dsai456-2627-hear-every-call:final` (image ID `3c40a3b1cd83`, 5.35 GB) and a successful default CPU run in 47.5 seconds. That run evaluated five clips. This source tree changed afterward, so rebuild before submission. The image packages the **Hear Every Call — Egyptian Arabic Speech Analytics** project:
+The latest user-provided terminal log shows a successful rebuild for `mariam1611/dsai456-2627-hear-every-call:final`. Staging copied 131 test WAVs and two LoRA adapters (113.82 MB); the cached build completed in 10.2 seconds, and the default CPU run evaluated five clips in 55.9 seconds. The README/status text has since been updated with this run, so rebuild once more before pushing if the image must contain the latest docs. The image packages the **Hear Every Call — Egyptian Arabic Speech Analytics** project:
 
 - **Base image:** `python:3.11.11-slim-bookworm` with `libsndfile1`
 - **Pinned runtime dependencies:** `torch==2.15.0` (CPU wheel) + `docker/requirements.txt`
@@ -30,7 +30,7 @@ docker run --rm mariam1611/dsai456-2627-hear-every-call:final
 ```
 
 ### Runtime options
-- The default command live-evaluates **5 deterministic MGB-3 test clips** (`SEED = 42`, including English code-switch clips) on CPU. The supplied run completed in **47.5 seconds** on the current laptop. It then prints the saved 131-clip benchmark, LoRA training curves, acoustic vocal-tone and complaint analytics, and error analysis. The 131-clip scores are saved results, not a fresh full-test run by the default command.
+- The default command live-evaluates **5 deterministic MGB-3 test clips** (`SEED = 42`, including English code-switch clips) on CPU. The latest supplied run completed in **55.9 seconds** on the current laptop. It then prints the saved 131-clip benchmark, LoRA training curves, acoustic vocal-tone and complaint analytics, and error analysis. The 131-clip scores are saved results, not a fresh full-test run by the default command.
 - Optional full 131-clip CPU evaluation (takes longer than 5 minutes):
   `docker run --rm mariam1611/dsai456-2627-hear-every-call:final python /app/docker/demo.py --full`
 
@@ -41,7 +41,7 @@ The pasted log confirms a local build/run only; it does not confirm a Docker Hub
 | Requirement | Current evidence | Status |
 |---|---|---|
 | Image contains project code, README, saved weights, and test audio | Dockerfile copies source/docs; image build prefetches two base models and stages their LoRA adapters plus 131 WAVs | Present in the local build design |
-| No training at demo time; run on CPU | Default demo loads the saved adapters and CPU PyTorch; user log completed in 47.5 seconds | Demonstrated for the five-clip default |
+| No training at demo time; run on CPU | Default demo loads the saved adapters and CPU PyTorch; latest user log completed in 55.9 seconds | Demonstrated for the five-clip default |
 | Evaluate the test set and show scores, curves, and error analysis | Live evaluation covers five selected clips; full 131-clip scores, curves, and error analysis are printed from saved reports | Partial: full test is not rerun live by default |
 | Evaluation under five minutes | Five-clip run is under five minutes; `--full` is documented as longer than five minutes | Full-test requirement not met/verified |
 | Pinned versions and fixed seed | CPU Torch and package versions are pinned; seed is 42 | Configured; clean-machine repeatability not yet checked |
