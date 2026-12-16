@@ -2,7 +2,7 @@
 
 This repository contains the data preparation and ASR model evaluation phases for the Egyptian Arabic speech analytics project. Run commands below from the repository root unless a step says otherwise.
 
-See [`PROJECT_STATUS.md`](PROJECT_STATUS.md) for the staged progress report, including MGB-3 preprocessing decisions and open issues, all current model results, the complete error analysis, and Docker readiness.
+See [`PROJECT_STATUS.md`](PROJECT_STATUS.md) for the staged progress report, including MGB-3 preprocessing decisions and open issues, the consolidated model results and augmentation audit, the complete error analysis, and Docker readiness.
 
 ### Code-switch data preparation (in progress)
 
@@ -49,12 +49,13 @@ This phase contains reusable data-preparation scripts, documentation, and the Co
 │   ├── scripts/             # Dataset preparation commands
 │   └── src/                 # Dataset adapters and shared utilities
 └── Model_phase/
-    ├── notebooks/           # ArTST and Whisper evaluation/fine-tuning notebooks
+    ├── notebooks/           # Baselines, LoRA training, and separately labeled augmentation runs
     ├── outputs/
     │   └── predictions/     # Per-model ASR predictions
+    ├── scripts/            # Error analysis and consolidated model comparison builder
     ├── reports/
-    │   ├── figures/         # Full-test and smoke-run charts
-    │   ├── *.csv            # Comparison, error, and complaint reports
+    │   ├── figures/         # Full-test, training, augmentation, and smoke-run charts
+    │   ├── *.csv            # Master comparison, error, and complaint reports
     │   └── error_analysis.md # Word error counts and recurring hard cases
     └── checkpoints/         # Local model adapters and checkpoints (ignored)
 ```
@@ -200,7 +201,7 @@ python Data_phase\scripts\create_splits.py
 
 ## 2. Model phase
 
-This phase evaluates the ArTST v2 and Whisper ASR notebooks on the local MGB-3 test split and demonstrates a downstream complaint-analysis workflow.
+This phase evaluates the ArTST v2 and Whisper ASR notebooks on the local MGB-3 test split and demonstrates a downstream complaint-analysis workflow. A consolidated catalog of the original baselines, later augmentation runs, stress tests, and the validation-only Qwen pilot is maintained at [`Model_phase/reports/mgb3_model_comparison_all.csv`](Model_phase/reports/mgb3_model_comparison_all.csv). Regenerate it with `python Model_phase\scripts\build_model_comparison_all.py`.
 
 ### Layout
 
@@ -216,7 +217,19 @@ This phase evaluates the ArTST v2 and Whisper ASR notebooks on the local MGB-3 t
 - `outputs/predictions/asr_results_whisper_small_zeroshot.csv` and `outputs/predictions/asr_results_whisper_small_lora.csv` contain the **full 131-clip MGB-3 test-split evaluation** from `mgb3_whisper_small_lora.ipynb`: `openai/whisper-small` zero-shot (`WER 76.95%`, `CER 45.76%`, `Code-Switch F1 0.00%` on `n=19`, `Semantic similarity 0.804`, `Mean RTF 0.150`) vs. after MGB-3 LoRA fine-tuning on `train_manifest.csv` / `val_manifest.csv` (`WER 66.55%`, `CER 30.95%`, `Code-Switch F1 0.00%` on `n=19`, `Semantic similarity 0.836`, `Mean RTF 0.122`). Local checkpoints remain ignored under `Model_phase/checkpoints/`.
 - `outputs/predictions/asr_results_artst_v2_lora.csv` contains the **full 131-clip MGB-3 test-split evaluation** from `mgb3_artst_lora.ipynb`: `MBZUAI/artst_asr_v2` with LoRA (`WER 50.20%`, `CER 24.13%`, `Code-Switch F1 9.52%` on `n=19` reference English words, `Semantic similarity 0.865`, `Mean RTF 0.126`). Against zero-shot ArTST v2, LoRA improves WER by 4.04 percentage points and CER by 5.19 points, and raises semantic similarity by 0.026; English code-switch F1 falls by 6.48 points. The test has only 19 reference English words, so code-switch scores are especially sensitive to individual words.
 - ArTST v2 LoRA training uses 921 train and 102 validation clips, source-disjoint from the 131-clip test split. It targets `q_proj` and `v_proj` with rank 16, alpha 32, dropout 0.05, and trains 1,179,648 parameters (0.7742% of 152,370,048). Training is configured for up to five epochs with early stopping (patience 2); the saved notebook run shows four completed epochs. Best validation WER was 59.79% at epoch 2, which is the checkpoint-selection metric. Validation loss continued to its minimum at epoch 4 (0.4248), so the lowest-loss epoch is not the selected checkpoint. The run used an NVIDIA GeForce RTX 4050 Laptop GPU.
-- `reports/mgb3_model_comparison_full_test.csv` records the five-model full-test comparison, including external Whisper Large-v3-Turbo. The ArTST LoRA notebook's final comparison cell writes the current comparison metrics to this path.
+- `reports/mgb3_model_comparison_full_test.csv` preserves the original six-row clean full-test comparison (five ASR baselines plus the archived CTC attempt) for existing demo compatibility. Use `reports/mgb3_model_comparison_all.csv` for the consolidated current run catalog; regenerate it with the comparison builder.
+
+### Augmentation experiment audit (new runs)
+
+The two LoRA notebooks apply augmentation to training examples and evaluate on clean validation/test audio. The held-out test scores did not improve over the earlier clean-audio baselines: ArTST v2 + LoRA changed from WER/CER 50.20%/24.13% to 52.47%/25.14%; Whisper-small + LoRA changed from 66.55%/30.95% to 67.28%/32.21%. The best validation WERs also worsened slightly (ArTST 59.79% to 60.39%; Whisper-small 62.24% to 63.27%). Treat these as exploratory runs, not evidence that the current augmentation helps.
+
+The two zero-shot augmentation copies were actually **inference perturbation stress tests**: they add transformations to the held-out evaluation audio before decoding, without training. Their WER rose to 77.07% for ArTST v2 and 87.06% for the external Whisper Large-v3-Turbo checkpoint. These are robustness/stress results and must not be presented as train-augmented model performance. Their notebooks and outputs now use explicit `inference_perturbed` / `perturbation_stress` names.
+
+The archived v1 LoRA augmentation implementation had limitations: each training record got the same seeded waveform every epoch, and timing shift plus fixed-length speed perturbation could clip speech while retaining the full transcript. The two LoRA notebooks are now corrected for v2: pitch/noise-only transforms, fresh deterministic draws per training fetch, and clean validation/test audio. V2 has not been trained yet; its outputs use separate `_train_augmented_v2.csv` names. The v1 metrics remain explicitly archived and do not show an augmentation benefit. The canonical clean baseline comparison remains in `mgb3_model_comparison_full_test.csv`; the all-runs catalog marks split, training scope, augmentation scope, evaluation-audio condition, and output path explicitly.
+
+![Clean baseline, train-time augmentation, and inference-perturbation stress results](Model_phase/reports/figures/augmentation_experiment_results.svg)
+
+The clean Whisper-small zero-shot rerun is preserved separately because its predictions had overwritten the canonical baseline file. The original baseline CSV has been restored; the rerun is identified as such in the master catalog. Qwen3-ASR remains a 102-clip validation pilot, not a test-set rank.
 
 ### Model ranking on this test split
 
@@ -252,13 +265,13 @@ The earlier three-clip smoke-run charts below are kept only as setup diagnostics
 
 ![Per-record real-time factor comparison for the three-clip MGB-3 smoke run](Model_phase/reports/figures/asr_rtf_per_record_smoke_run.svg)
 
-`demo_complaint_report_simulated_dates.csv` contains 300 rows built from 12 hand-written demo utterances repeated 25 times. Its dates are simulated, and it is not a model prediction or an MGB-3 result.
+Files named `demo_complaint_report_simulated_dates_<run>.csv` contain illustrative rows with simulated dates. They are not model predictions or MGB-3 results.
 
 Each notebook's final save cell writes:
 
 - `outputs/predictions/asr_results_<model>.csv`: model hypotheses and evaluation fields.
 - `reports/mgb3_complaint_predictions_<model>.csv`: complaint labels from that model's MGB-3 hypotheses, with no fabricated dates.
-- `reports/demo_complaint_report_simulated_dates.csv`: the illustrative demo report.
+- `reports/demo_complaint_report_simulated_dates_<run>.csv`: illustrative demo reports with simulated dates, not real ASR results.
 
 ### Running
 
