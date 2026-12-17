@@ -201,11 +201,11 @@ python Data_phase\scripts\create_splits.py
 
 ## 2. Model phase
 
-This phase evaluates the ArTST v2 and Whisper ASR notebooks on the local MGB-3 test split and demonstrates a downstream complaint-analysis workflow. A consolidated catalog of the original baselines, later augmentation runs, stress tests, and the validation-only Qwen pilot is maintained at [`Model_phase/reports/mgb3_model_comparison_all.csv`](Model_phase/reports/mgb3_model_comparison_all.csv). Regenerate it with `python Model_phase\scripts\build_model_comparison_all.py`.
+This phase evaluates ASR models on the local MGB-3 test split and demonstrates a downstream complaint-analysis workflow. The original ArTST/Whisper baselines and augmentation runs are summarized below; new SeamlessM4T-v2 and Whisper Large-v3-Turbo LoRA fusion runs are reported separately. A consolidated catalog of the original baselines, augmentation runs, stress tests, and validation-only Qwen pilot is maintained at [`Model_phase/reports/mgb3_model_comparison_all.csv`](Model_phase/reports/mgb3_model_comparison_all.csv). Regenerate it with `python Model_phase\scripts\build_model_comparison_all.py`.
 
 ### Layout
 
-- `notebooks/`: model evaluation and fine-tuning notebooks. The five reported MGB-3 test results come from the four Whisper/ArTST notebooks. Qwen3-ASR was evaluated zero-shot on the full validation split; its metrics-only record is retained at `reports/qwen3_asr_validation_pilot_metrics.csv`, while its notebook and per-clip predictions were removed. This validation result is not part of the full-test comparison.
+- `notebooks/`: model evaluation and fine-tuning notebooks. The five original MGB-3 test results come from the ArTST/Whisper baseline notebooks; three additional SeamlessM4T/Whisper fusion notebooks produce four more full-test result tables. Qwen3-ASR was evaluated zero-shot on the full validation split; its metrics-only record is retained at `reports/qwen3_asr_validation_pilot_metrics.csv`, while its notebook and per-clip predictions were removed. This validation result is not part of the full-test comparison.
 - `outputs/predictions/`: ASR prediction tables, one file per model.
 - `reports/`: downstream complaint reports.
 - `reports/figures/`: model comparison and training figures.
@@ -217,7 +217,24 @@ This phase evaluates the ArTST v2 and Whisper ASR notebooks on the local MGB-3 t
 - `outputs/predictions/asr_results_whisper_small_zeroshot.csv` and `outputs/predictions/asr_results_whisper_small_lora.csv` contain the **full 131-clip MGB-3 test-split evaluation** from `mgb3_whisper_small_lora.ipynb`: `openai/whisper-small` zero-shot (`WER 76.95%`, `CER 45.76%`, `Code-Switch F1 0.00%` on `n=19`, `Semantic similarity 0.804`, `Mean RTF 0.150`) vs. after MGB-3 LoRA fine-tuning on `train_manifest.csv` / `val_manifest.csv` (`WER 66.55%`, `CER 30.95%`, `Code-Switch F1 0.00%` on `n=19`, `Semantic similarity 0.836`, `Mean RTF 0.122`). Local checkpoints remain ignored under `Model_phase/checkpoints/`.
 - `outputs/predictions/asr_results_artst_v2_lora.csv` contains the **full 131-clip MGB-3 test-split evaluation** from `mgb3_artst_lora.ipynb`: `MBZUAI/artst_asr_v2` with LoRA (`WER 50.20%`, `CER 24.13%`, `Code-Switch F1 9.52%` on `n=19` reference English words, `Semantic similarity 0.865`, `Mean RTF 0.126`). Against zero-shot ArTST v2, LoRA improves WER by 4.04 percentage points and CER by 5.19 points, and raises semantic similarity by 0.026; English code-switch F1 falls by 6.48 points. The test has only 19 reference English words, so code-switch scores are especially sensitive to individual words.
 - ArTST v2 LoRA training uses 921 train and 102 validation clips, source-disjoint from the 131-clip test split. It targets `q_proj` and `v_proj` with rank 16, alpha 32, dropout 0.05, and trains 1,179,648 parameters (0.7742% of 152,370,048). Training is configured for up to five epochs with early stopping (patience 2); the saved notebook run shows four completed epochs. Best validation WER was 59.79% at epoch 2, which is the checkpoint-selection metric. Validation loss continued to its minimum at epoch 4 (0.4248), so the lowest-loss epoch is not the selected checkpoint. The run used an NVIDIA GeForce RTX 4050 Laptop GPU.
-- `reports/mgb3_model_comparison_full_test.csv` preserves the original six-row clean full-test comparison (five ASR baselines plus the archived CTC attempt) for existing demo compatibility. Use `reports/mgb3_model_comparison_all.csv` for the consolidated current run catalog; regenerate it with the comparison builder.
+- `reports/mgb3_model_comparison_full_test.csv` preserves the original six-row clean full-test comparison (five ASR baselines plus the archived CTC attempt) for existing demo compatibility. Use `reports/mgb3_model_comparison_all.csv` for the consolidated original run catalog; regenerate it with the comparison builder.
+
+### SeamlessM4T and Whisper Large-v3-Turbo fusion runs
+
+Three additional notebooks evaluate SeamlessM4T-v2-Large, fuse its N-best hypotheses with Whisper Large-v3-Turbo, and fine-tune the Whisper checkpoint with LoRA on the 921-record MGB-3 train split. All four CSV exports cover the same 131-record test split. Whisper LoRA uses the external Egyptian code-switch checkpoint as its base; it is not trained from scratch.
+
+| Model | WER ↓ | CER ↓ | English-word F1 ↑ (`n=19`) | Semantic similarity ↑ | Mean RTF ↓ |
+|---|---:|---:|---:|---:|---:|
+| SeamlessM4T-v2-Large, zero-shot | 36.19% | 19.03% | 0.00% | 0.927 | 0.113 |
+| Seamless + Whisper Large-v3-Turbo, zero-shot fusion | 39.03% | 20.51% | 34.78% | 0.913 | 0.261 |
+| Whisper Large-v3-Turbo + LoRA | 39.75% | 17.54% | 37.04% | 0.920 | 1.154 |
+| Seamless + Whisper Large-v3-Turbo + LoRA fusion | **35.59%** | **16.04%** | 37.04% | 0.921 | 1.266 |
+
+The LoRA run completed five epochs (290 optimizer steps). Its best checkpoint was selected by validation WER 36.95% at epoch 4 (checkpoint 232); epoch 5 ended at 38.10%. Checkpoints and the adapter remain local under the ignored `Model_phase/checkpoints/` directory. The RTF for each fusion is the sum of the two sequential model inference times; the saved CSVs were corrected to include the measured Seamless time when an older N-best cache lacked timing metadata.
+
+One Whisper-LoRA test output (`mgb3_000835`) contains a long repeated-token loop: 360 hypothesis tokens for a 57-token reference, producing a valid per-record WER of 607%. The result is retained as observed model behavior and should be treated as a decoding failure case, not a normal transcript. The fusion output for that record is 35.09% WER. Code-switch F1 is based on only 19 English reference words and is preliminary.
+
+Prediction files: `asr_results_seamless_m4t_v2_large.csv`, `asr_results_seamless_whisper_fusion_zeroshot.csv`, `asr_results_whisper_large_v3_turbo_lora_clean.csv`, and `asr_results_seamless_whisper_fusion_lora_clean.csv`. Their N-best caches are stored beside them as `nbest_*.json` files.
 
 ### Augmentation experiment audit (new runs)
 
@@ -233,9 +250,9 @@ The clean Whisper-small zero-shot rerun is preserved separately because its pred
 
 ### Model ranking on this test split
 
-All five prediction files use the same 131 test records and the same `normalized_no_ellipses` references. On this MGB-3 evaluation, **Whisper Large-v3-Turbo is the strongest overall result**: it has the lowest WER/CER (44.58% / 21.10%), the highest code-switch F1 (38.46%), the highest semantic similarity (0.897), and the fastest mean RTF (0.083). This is a zero-shot evaluation of an external code-switch checkpoint, not a model fine-tuned by this project.
+The five original baseline prediction files use the same 131 test records and the same `normalized_no_ellipses` references. Within that original baseline set, **Whisper Large-v3-Turbo is the strongest overall result**: it has the lowest WER/CER (44.58% / 21.10%), the highest code-switch F1 (38.46%), the highest semantic similarity (0.897), and the fastest mean RTF (0.083). This is a zero-shot evaluation of an external code-switch checkpoint, not a model fine-tuned by this project.
 
-Among the models fine-tuned on MGB-3, **ArTST v2 + LoRA has the lowest WER and CER** (50.20% / 24.13%). LoRA improved ArTST's WER and CER versus its zero-shot baseline, but its English-word F1 decreased from 16.00% to 9.52%. Whisper-small LoRA also improved over its zero-shot baseline, though its WER remains higher (66.55%). The English-word F1 values are based on only 19 English reference words and should be treated as preliminary.
+Among the original baseline models fine-tuned on MGB-3, **ArTST v2 + LoRA has the lowest WER and CER** (50.20% / 24.13%). LoRA improved ArTST's WER and CER versus its zero-shot baseline, but its English-word F1 decreased from 16.00% to 9.52%. Whisper-small LoRA also improved over its zero-shot baseline, though its WER remains higher (66.55%). The English-word F1 values are based on only 19 English reference words and should be treated as preliminary.
 
 | Model | WER ↓ | CER ↓ | English-word F1 ↑ | Semantic similarity ↑ | Mean RTF ↓ |
 |---|---:|---:|---:|---:|---:|

@@ -32,7 +32,7 @@ This report separates the current work into data preparation, ASR experiments, e
 
 ## 2. ASR model experiments on MGB-3
 
-Four original notebooks produce the five completed model results. All five saved prediction files contain the same 131 test IDs and the same `normalized_no_ellipses` references.
+Four original notebooks produce the five baseline model results. Their saved prediction files contain the same 131 test IDs and the same `normalized_no_ellipses` references. The additional SeamlessM4T and Whisper Large-v3-Turbo fusion runs are summarized separately below.
 
 | Model | Training on MGB-3 | WER | CER |
 |---|---|---:|---:|
@@ -44,10 +44,27 @@ Four original notebooks produce the five completed model results. All five saved
 
 Zero-shot here means no fine-tuning on this MGB-3 training split; the checkpoints were pretrained elsewhere. Both LoRA notebooks train on train, use validation for checkpoint selection, and evaluate on test. The source groups do not overlap across these splits.
 
+### Additional SeamlessM4T / Whisper Large-v3-Turbo runs
+
+Three new notebooks add a SeamlessM4T-v2-Large baseline, zero-shot N-best fusion with Whisper Large-v3-Turbo, and MGB-3 LoRA fine-tuning of the external Whisper checkpoint followed by fusion. All results below use the same 131 test IDs and `normalized_no_ellipses` references.
+
+| Model | WER | CER | Code-switch F1 (`n=19`) | Semantic similarity | Mean RTF |
+|---|---:|---:|---:|---:|---:|
+| SeamlessM4T-v2-Large, zero-shot | 36.19% | 19.03% | 0.00% | 0.927 | 0.113 |
+| Seamless + Whisper Large-v3-Turbo, zero-shot fusion | 39.03% | 20.51% | 34.78% | 0.913 | 0.261 |
+| Whisper Large-v3-Turbo + LoRA | 39.75% | 17.54% | 37.04% | 0.920 | 1.154 |
+| Seamless + Whisper Large-v3-Turbo + LoRA fusion | **35.59%** | **16.04%** | 37.04% | 0.921 | 1.266 |
+
+Whisper LoRA training completed five epochs and 290 optimizer steps. Validation WER selected checkpoint 232 at epoch 4 (36.95%); epoch 5 ended at 38.10%. The final adapter is local and ignored by Git. Fusion RTF is the sum of sequential Seamless and Whisper inference times. The test N-best cache initially lacked Seamless timing on test records; the CSV and both fusion notebooks now use the measured Seamless RTF from its result CSV, and the combined values above were recalculated.
+
+One Whisper-LoRA hypothesis (`mgb3_000835`) is a decoding loop with 360 output tokens against a 57-token reference (per-record WER 607%). This is a recorded model failure, not a malformed CSV; inspect it separately before using the standalone model as a final ASR result. The fusion hypothesis for this record has 35.09% WER. Code-switch F1 values are based on only 19 English reference words.
+
+New prediction exports: `asr_results_seamless_m4t_v2_large.csv`, `asr_results_seamless_whisper_fusion_zeroshot.csv`, `asr_results_whisper_large_v3_turbo_lora_clean.csv`, and `asr_results_seamless_whisper_fusion_lora_clean.csv`. Six matching N-best JSON caches cover the 131-record test and 102-record validation splits.
+
 ### Interpretation limits
 
 - The test references contain only 19 English words, so code-switch F1 has very little support and must be reported with that count.
-- LoRA adapter files and base model checkpoints are not committed to Git. The latest local Docker candidate bundles the ArTST and Whisper-small bases/adapters plus staged test audio; the external Whisper Large-v3-Turbo checkpoint is not bundled.
+- LoRA adapter files and base model checkpoints are not committed to Git. The latest local Docker candidate bundles the ArTST and Whisper-small bases/adapters plus staged test audio; the external Whisper Large-v3-Turbo base and its new LoRA adapter are not bundled.
 - The local Docker staging log reports 113.82 MB for 131 test WAVs and two LoRA adapters. The image also prefetches the ArTST and Whisper-small base checkpoints during the build. Raw MGB-3 audio remains outside Git.
 - The saved results prove the evaluations were recorded, but not that each model can currently be reproduced from a clean offline image.
 
