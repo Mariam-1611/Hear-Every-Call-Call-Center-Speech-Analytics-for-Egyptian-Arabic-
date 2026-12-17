@@ -92,6 +92,8 @@ def main() -> None:
         "asr_results_artst_v2_lora_train_augmented_v1.csv": 0.864,
         "asr_results_whisper_small_lora_train_augmented_v1.csv": 0.829,
         "asr_results_whisper_small_zeroshot_clean_rerun.csv": 0.801,
+        "asr_results_artst_v2_lora_train_augmented_v2.csv": 0.869,
+        "asr_results_whisper_small_lora_train_augmented_v2.csv": 0.833,
     }
     for model, filename, training, aug, audio, note in extra_runs:
         path = PRED / filename
@@ -119,10 +121,13 @@ def main() -> None:
             ids = {r.get("record_id") for r in rows}
             if len(rows) != 131 or len(ids) != 131 or (expected_ids is not None and ids != expected_ids):
                 raise ValueError(f"Corrected v2 results must contain the same 131 unique test IDs: {filename}")
+            row_scores = scores(rows)
             output.append({"model": model, "split": "test",
                            "training_scope": "LoRA trained on MGB-3 train; checkpoint selected on clean validation",
                            "augmentation_scope": "train_time_v2", "evaluation_audio": "clean",
-                           **scores(rows), "result_file": f"outputs/predictions/{filename}",
+                           **row_scores,
+                           "semantic_similarity_cosine": saved_semantics.get(filename, row_scores["semantic_similarity_cosine"]),
+                           "result_file": f"outputs/predictions/{filename}",
                            "notes": "Corrected pitch/noise augmentation; fresh seeded draws per training fetch; validation/test audio clean."})
 
     qwen = read_csv(REPORTS / "qwen3_asr_validation_pilot_metrics.csv")[0]
