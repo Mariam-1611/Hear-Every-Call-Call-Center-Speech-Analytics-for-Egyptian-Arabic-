@@ -236,6 +236,10 @@ One Whisper-LoRA test output (`mgb3_000835`) contains a long repeated-token loop
 
 Prediction files: `asr_results_seamless_m4t_v2_large.csv`, `asr_results_seamless_whisper_fusion_zeroshot.csv`, `asr_results_whisper_large_v3_turbo_lora_clean.csv`, and `asr_results_seamless_whisper_fusion_lora_clean.csv`. Their N-best caches are stored beside them as `nbest_*.json` files.
 
+![SeamlessM4T and Whisper fusion results on the MGB-3 test split](Model_phase/reports/figures/seamless_whisper_fusion_results.svg)
+
+Regenerate this chart from the four prediction CSVs with `python Model_phase\scripts\plot_seamless_whisper_results.py`.
+
 ### Augmentation experiment audit (new runs)
 
 The two LoRA notebooks apply augmentation to training examples and evaluate on clean validation/test audio. The held-out test scores did not improve over the earlier clean-audio baselines: ArTST v2 + LoRA changed from WER/CER 50.20%/24.13% to 52.47%/25.14%; Whisper-small + LoRA changed from 66.55%/30.95% to 67.28%/32.21%. The best validation WERs also worsened slightly (ArTST 59.79% to 60.39%; Whisper-small 62.24% to 63.27%). Treat these as exploratory runs, not evidence that the current augmentation helps.

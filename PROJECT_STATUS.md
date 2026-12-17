@@ -55,6 +55,10 @@ Three new notebooks add a SeamlessM4T-v2-Large baseline, zero-shot N-best fusion
 | Whisper Large-v3-Turbo + LoRA | 39.75% | 17.54% | 37.04% | 0.920 | 1.154 |
 | Seamless + Whisper Large-v3-Turbo + LoRA fusion | **35.59%** | **16.04%** | 37.04% | 0.921 | 1.266 |
 
+![SeamlessM4T and Whisper fusion results on the MGB-3 test split](Model_phase/reports/figures/seamless_whisper_fusion_results.svg)
+
+Regenerate this chart from the four prediction CSVs with `python Model_phase\scripts\plot_seamless_whisper_results.py`.
+
 Whisper LoRA training completed five epochs and 290 optimizer steps. Validation WER selected checkpoint 232 at epoch 4 (36.95%); epoch 5 ended at 38.10%. The final adapter is local and ignored by Git. Fusion RTF is the sum of sequential Seamless and Whisper inference times. The test N-best cache initially lacked Seamless timing on test records; the CSV and both fusion notebooks now use the measured Seamless RTF from its result CSV, and the combined values above were recalculated.
 
 One Whisper-LoRA hypothesis (`mgb3_000835`) is a decoding loop with 360 output tokens against a 57-token reference (per-record WER 607%). This is a recorded model failure, not a malformed CSV; inspect it separately before using the standalone model as a final ASR result. The fusion hypothesis for this record has 35.09% WER. Code-switch F1 values are based on only 19 English reference words.
