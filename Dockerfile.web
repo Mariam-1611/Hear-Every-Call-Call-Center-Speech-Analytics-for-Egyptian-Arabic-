@@ -1,0 +1,54 @@
+# syntax=docker/dockerfile:1.7
+# Group 05 web submission (supports ASR_BACKEND=fusion or ASR_BACKEND=whisper backup).
+FROM python:3.11.11-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+    OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 \
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false \
+    SEAMLESS_MODEL_DIR=/app/models/seamless_int8 \
+    WHISPER_MODEL_DIR=/app/models/whisper_turbo_int8 \
+    ASR_ADAPTER=/app/models/whisper_turbo_lora
+
+WORKDIR /app
+RUN (sed -i 's|http://deb.debian.org|https://deb.debian.org|g; s|http://security.debian.org|https://security.debian.org|g' /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list 2>/dev/null || true) \
+ && apt-get -o Acquire::Retries=5 update \
+ && apt-get -o Acquire::Retries=5 install -y --no-install-recommends libsndfile1 ffmpeg \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY docker/requirements.txt docker/requirements-web.txt /app/docker/
+RUN pip install --no-cache-dir --default-timeout=180 --retries 5 --index-url https://download.pytorch.org/whl/cpu torch==2.15.0 \
+ && pip install --no-cache-dir --default-timeout=180 --retries 5 -r /app/docker/requirements-web.txt
+
+ARG ASR_BACKEND=fusion
+ENV ASR_BACKEND=${ASR_BACKEND} \
+    ASR_NUM_BEAMS=2
+
+# Stage adapter first so prefetch_web.py merges LoRA into INT8 Whisper at build time,
+# and fix permissions inside the same RUN layer to avoid duplicating gigabytes of weights.
+COPY docker/staged_web/whisper_turbo_lora/ /app/models/whisper_turbo_lora/
+COPY docker/prefetch_web.py /app/docker/prefetch_web.py
+RUN --mount=type=cache,target=/tmp/hfbuild \
+    HF_HOME=/tmp/hfbuild python /app/docker/prefetch_web.py --mode "${ASR_BACKEND}" \
+ && rm -rf /app/models/whisper_turbo_lora \
+ && chmod -R a+rX /app/models
+
+# The grader mounts rootfs read-only; only /tmp and /out are writable at runtime.
+ENV HOME=/tmp XDG_CACHE_HOME=/tmp/cache MPLCONFIGDIR=/tmp/mpl NUMBA_CACHE_DIR=/tmp/numba \
+    HF_HOME=/tmp/hf TORCH_HOME=/tmp/torch TMPDIR=/tmp \
+    HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+
+COPY Data_phase/src/ /app/Data_phase/src/
+COPY Model_phase/src/ /app/Model_phase/src/
+COPY webapp/ /app/webapp/
+RUN chmod -R a+rX /app/Data_phase /app/Model_phase /app/webapp \
+ && python -c "import streamlit, librosa, soundfile, torch, transformers, peft, optimum.quanto; print('Runtime imports ok:', '${ASR_BACKEND}')" \
+ && useradd -m -u 10001 runner
+USER runner
+
+EXPOSE 8501
+HEALTHCHECK --interval=15s --timeout=5s --start-period=120s --retries=8 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/', timeout=4)" || exit 1
+ENTRYPOINT ["streamlit", "run", "/app/webapp/app.py", \
+            "--server.address=0.0.0.0", "--server.port=8501", \
+            "--server.headless=true", "--browser.gatherUsageStats=false", \
+            "--server.enableXsrfProtection=false", "--server.enableCORS=false"]
